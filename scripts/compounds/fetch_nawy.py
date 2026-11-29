@@ -9,7 +9,7 @@ Nawy's terms forbid automated collection without their permission; this is run o
 """
 import sys, os, re, json, time
 from urllib.request import Request, urlopen
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit, urljoin
 from urllib.error import HTTPError
 OUT, STEP = sys.argv[1:3]
 LIMIT = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else None
@@ -29,6 +29,8 @@ def get(url, headers=None, pause=1.5, tries=3):
                 return r.read()
         except HTTPError as e:
             err = e
+            if e.code in (301, 302, 307, 308) and e.headers.get("Location"):  # Python 3.9's urllib does not follow 308
+                url = urljoin(url, e.headers["Location"]); continue
             if e.code == 404: raise
             if e.code in (403, 429):
                 refused += 1

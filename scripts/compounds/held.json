@@ -1,6 +1,3 @@
 {
-  "_why": "Plans withheld after Nawy moved the compound's outline (list refresh 2026-11-29). Re-run place_compound.py / loop.py for these ids, then drop them here.",
-  "147": "Sarai: outline moved 94 m, area +11%",
-  "219": "Al Burouj: outline moved 66 m, area +1%",
-  "249": "Layan: outline moved 55 m, area +11%"
+  "_why": "Plan ids withheld from the map, e.g. after Nawy moves the outline a plan was checked against; re-verify (loop.py, or re-clip a ground-checked placement to the new outline in reviewed.json), then drop the id here."
 }
