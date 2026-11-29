@@ -24,8 +24,11 @@ FITS = json.load(open(f"{SRC}/fits.json")) if os.path.exists(f"{SRC}/fits.json")
 # A person's review of the uncertain placements (review.py): a better placement, or "hide" for an image that is no site plan.
 REVIEWED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reviewed.json")))
 PLACE = json.load(open(f"{SRC}/place.json")) if os.path.exists(f"{SRC}/place.json") else {}
+# Plans withheld because Nawy has since moved the outline they were checked against; re-verify, then remove the id.
+HELD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "held.json")))
 def fitted(cid):
     """The published placement, sizes in exported pixels except w, h (filled in from the image), or None."""
+    if str(cid) in HELD: return None
     r, p = REVIEWED.get(str(cid)), PLACE.get(str(cid))
     # "reject": seen not to fit (or no site plan) by eye after matching, always hidden. "hide": the earlier review
     # could not place it; a clear street match (verified) now overrides that.
