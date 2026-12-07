@@ -155,7 +155,7 @@ describe("official NUCA news (lands.nuca.gov.eg news list)", () => {
     expect(q.assumptions.find((a) => a.startsWith("A5:"))).toMatch(/older than the latest synced batch/);
   });
 
-  it("without official items the synced data (or the default 1500) is used as before", () => {
+  it("without official items the synced data (or the default 2000) is used as before", () => {
     const synced = at("2026-11-08T10:00:00Z", [], nov);
     expect(synced.codesIssuedSource).toBe("allocations");
     expect(synced.codesIssued).toBe(1200);
@@ -163,7 +163,7 @@ describe("official NUCA news (lands.nuca.gov.eg news list)", () => {
     expect(synced.official).toBeNull();
     const bare = at("2026-11-08T10:00:00Z", [], []);
     expect(bare.codesIssuedSource).toBe("estimated-from-booked");
-    expect(bare.codesPerBatch.mid).toBe(1500);
+    expect(bare.codesPerBatch.mid).toBe(2000);
     expect(bare.official).toBeNull();
     expect(at("2026-11-08T10:00:00Z", all.filter((i) => i.nid === 9114), nov).official).toBeNull(); // no queue items
   });
