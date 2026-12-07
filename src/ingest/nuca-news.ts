@@ -46,6 +46,8 @@ export function normalizeArabic(s: string): string {
 const RELEVANT = /مسلسل|تسجيل|التخصيص|استئناف/;
 const SERVED = /الانتهاء[^\d]{0,60}?(?:حتي|الي|لغايه)\s*(?:مسلسل\s*)?(\d{2,6})/;
 const NEXT = /(?<!\S)بد[ءا]?ا?\s*(?:من\s*)?(?:مسلسل\s*)?(\d{2,6})(?:\s*(?:و?حتي|الي|لغايه|[-–])\s*(?:مسلسل\s*)?(\d{2,6}))?/;
+/** «تم الانتهاء حتى مسلسل N وسيتم استئناف التسجيل … حتى مسلسل M»: the next batch has no «بدء من», it starts after N. */
+const RESUME = /استئناف.*?(?:حتي|الي|لغايه)\s*(?:مسلسل\s*)?(\d{2,6})/;
 const DATE = /(\d{1,4})[/\-.](\d{1,2})[/\-.](\d{1,4})/g;
 const HOUR = /الساع[هة]?\s*(\d{1,2})(?:[:.]\d{2})?\s*(صباحا|ص(?![ؠ-ي])|ظهرا|عصرا|مساء)?/;
 const MAX_BATCH = 5000;
@@ -94,10 +96,12 @@ export function parseNewsText(title: string, text: string, day: string): Pick<Of
   if (served) out.servedThrough = Number(served[1]);
 
   const next = NEXT.exec(s);
-  if (next) {
-    const from = Number(next[1]);
+  const resume = !next && out.servedThrough != null ? RESUME.exec(s) : null;
+  const range = next ? ([Number(next[1]), next[2] != null ? Number(next[2]) : null] as const) : resume ? ([out.servedThrough! + 1, Number(resume[1])] as const) : null;
+  if (range) {
+    const from = range[0];
     if (from >= 100) {
-      const toRaw = next[2] != null ? Number(next[2]) : null;
+      const toRaw = range[1];
       const to = toRaw != null && toRaw > from && toRaw - from + 1 <= MAX_BATCH ? toRaw : null;
       let nextDay = explicitDate(s);
       const tomorrow = /غدا|بكره/.test(s);

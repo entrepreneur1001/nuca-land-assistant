@@ -1,5 +1,5 @@
 import type { OfficialNewsItem } from "@/data/snapshot";
-import { MODEL } from "./config";
+import { MODEL, capBatchTo } from "./config";
 
 export interface AllocationBatch {
   issueDate: Date;
@@ -146,16 +146,18 @@ export function officialQueue(items: OfficialNewsItem[], now: Date): OfficialQue
     if (it.servedThrough != null) consider(it.servedThrough, itemDay, true);
     if (it.next) {
       consider(it.next.from - 1, itemDay, false);
-      if (it.next.to != null && it.next.day) {
+      const nextTo = capBatchTo(it.next.from, it.next.to, it.next.day);
+      if (nextTo != null && it.next.day) {
         const batchDay = isoDay(it.next.day);
-        if (batchDay < today || (batchDay === today && hour >= (it.next.hour ?? MODEL.defaultBatchHour))) consider(it.next.to, batchDay, true);
+        if (batchDay < today || (batchDay === today && hour >= (it.next.hour ?? MODEL.defaultBatchHour))) consider(nextTo, batchDay, true);
       }
     }
   }
   let batchSize: number | null = null;
   queue.forEach((it, i) => {
     if (!it.next) return;
-    const { from, to } = it.next;
+    const { from } = it.next;
+    const to = capBatchTo(from, it.next.to, it.next.day);
     if (to != null) batchSize = to - from + 1;
     else {
       const later = queue.slice(i + 1).find((x) => x.servedThrough != null && x.servedThrough >= from);
@@ -167,7 +169,7 @@ export function officialQueue(items: OfficialNewsItem[], now: Date): OfficialQue
   // taken to be the size of the last known batch, and counts from its announced hour like any other.
   const latest = queue.at(-1)!;
   const n = latest.next;
-  const nTo = n ? (n.to ?? (batchSize != null ? n.from + batchSize - 1 : null)) : null;
+  const nTo = n ? (capBatchTo(n.from, n.to, n.day) ?? (batchSize != null ? n.from + batchSize - 1 : null)) : null;
   if (n && n.to == null && nTo != null && n.day) {
     const batchDay = isoDay(n.day);
     if (batchDay < today || (batchDay === today && hour >= (n.hour ?? MODEL.defaultBatchHour))) consider(nTo, batchDay, true);
@@ -182,14 +184,17 @@ export function officialQueue(items: OfficialNewsItem[], now: Date): OfficialQue
     for (let day = covered + DAY; day <= today; day += DAY) {
       if (!isBatchDay(day) || (day === today && hour < MODEL.defaultBatchHour)) continue;
       const b = best as Candidate;
-      best = { value: b.value + batchSize, day, completed: true };
+      // From the cap's first day a projected batch is the official daily size, whatever the last known batch was.
+      const size = day >= isoDay(MODEL.batchSizeCap.fromDay) ? MODEL.batchSizeCap.size : batchSize;
+      best = { value: b.value + size, day, completed: true };
       projectedBatches++;
     }
   }
+  if (projectedBatches && today >= isoDay(MODEL.batchSizeCap.fromDay)) batchSize = MODEL.batchSizeCap.size;
   const { value: issuedThrough, day: issuedDay, completed } = best as Candidate;
 
   const next =
-    n && n.day && isoDay(n.day) >= today && (nTo == null || nTo > issuedThrough) ? { from: n.from, to: n.to, day: isoDay(n.day), hour: n.hour } : null;
+    n && n.day && isoDay(n.day) >= today && (nTo == null || nTo > issuedThrough) ? { from: n.from, to: capBatchTo(n.from, n.to, n.day), day: isoDay(n.day), hour: n.hour } : null;
 
   return {
     nid: latest.nid,
@@ -294,7 +299,7 @@ export function estimateQueue(input: {
   const peopleAhead = Math.max(0, input.rank - codesIssued);
 
   // NUCA sends one batch per working day (Sun–Thu) and only ever grew it (200 → 300 on 1 Oct 2026, 300 → 700 on
-  // 8 Nov 2026, 700 → 1000 on 15 Nov 2026), so the latest batch size is both the expected and the worst case; the
+  // 8 Nov 2026, 700 → 1000 on 15 Nov 2026, 1000 → 1500 on 7 Dec 2026), so the latest batch size is both the expected and the worst case; the
   // best case allows it to grow again. The official news names the next batch's range and day, which fixes the first step of the walk.
   const codesPerBatch: Range = { low: latest, mid: latest, high: Math.round(latest * MODEL.optimisticBatchGrowth) };
   const batchesPerWeek = MODEL.batchWeekdays.length;

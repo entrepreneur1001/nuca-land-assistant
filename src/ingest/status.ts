@@ -5,6 +5,7 @@
  */
 import type { MetaDoc, OfficialNewsItem, PlotTuple } from "@/data/snapshot";
 import { round } from "@/data/snapshot";
+import { capBatchTo } from "@/engine/config";
 import { OFFICIAL_SITE } from "./official";
 import { normalizeName, officialPlotId, type OfficialIndex } from "./official-map";
 import type { ZoneCrawl, ZoneRow } from "./nuca-plots";
@@ -391,7 +392,7 @@ export function synthesizeAllocations(items: OfficialNewsItem[], bookingsByDay: 
   sorted.forEach((item, idx) => {
     const n = item.next;
     if (!n?.day || n.day > today) return;
-    let to = n.to;
+    let to = capBatchTo(n.from, n.to, n.day);
     if (to == null) {
       const later = sorted.slice(idx + 1).find((x) => x.servedThrough != null && x.servedThrough >= n.from);
       if (later) to = later.servedThrough!;

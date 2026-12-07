@@ -46,8 +46,10 @@ export type PremiumValues = typeof DEFAULT_PREMIUM_VALUES;
 export const MODEL = {
   /** Fallback booking conversion (codes → bookings) when allocation history is missing. */
   defaultConversion: 0.7,
-  /** Fallback codes per batch when there is no allocation history (NUCA sends 1000 a day since 15 Nov 2026; 700 from 8 Nov 2026, 300 from 1 Oct 2026, 200 before). */
-  defaultCodesPerBatch: 1000,
+  /** Fallback codes per batch when there is no allocation history (NUCA sends 1500 a day since 7 Dec 2026; 1000 from 15 Nov 2026, 700 from 8 Nov 2026, 300 from 1 Oct 2026, 200 before). */
+  defaultCodesPerBatch: 1500,
+  /** The announced size from this Cairo day on; a news item's «حتى مسلسل» range above it is a typo (the 7 Dec item said 30800 = 2000 codes, NUCA sends 1500). */
+  batchSizeCap: { fromDay: "2026-12-07", size: 1500 },
   /** Cairo hour at which a day's batch counts as issued when the official news item names none; every announcement since 9 Nov 2026 says 10:00 (10–12 before). */
   defaultBatchHour: 10,
   /** Booking codes go out one batch per working day; Friday and Saturday (Cairo time) are off. */
@@ -62,7 +64,7 @@ export const MODEL = {
   lateBookingShare: { low: 0, mid: 0.1, high: 0.25 },
   /** How many most recent completed batches feed the rate/conversion estimate. */
   recentBatches: 6,
-  /** Optimistic scenario: NUCA enlarges daily batches by this factor (1000 → 1333). Batches never shrink below the latest size. */
+  /** Optimistic scenario: NUCA enlarges daily batches by this factor (1500 → 2000). Batches never shrink below the latest size. */
   optimisticBatchGrowth: 4 / 3,
   /** Max plots from the same sector in the Top-10 list (diversity). */
   topPerSector: 2,
@@ -90,3 +92,9 @@ export const MODEL = {
   bands: { STRONG_BUY: 80, GOOD: 65, WATCH: 50 },
   /** A plot with reachability below `riskyAt` can never be better than WATCH. */
 };
+
+/** End serial of a batch starting at `from` on Cairo day `day` (YYYY-MM-DD): the announced `to`, cut to the official daily size from MODEL.batchSizeCap.fromDay. */
+export function capBatchTo(from: number, to: number | null, day: string | null): number | null {
+  if (to == null || !day || day < MODEL.batchSizeCap.fromDay) return to;
+  return Math.min(to, from + MODEL.batchSizeCap.size - 1);
+}

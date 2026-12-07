@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OfficialNewsItem, PlotTuple } from "@/data/snapshot";
+import { parseNewsText } from "@/ingest/nuca-news";
+import { officialQueue } from "@/engine/queue";
 import { buildOfficialIndex, officialPlotId, type OfficialZoneEntry } from "@/ingest/official-map";
 import type { ZoneCrawl, ZoneRow } from "@/ingest/nuca-plots";
 import {
@@ -218,6 +220,22 @@ describe("bookings per day and synthesized batches", () => {
     const a = synthesizeAllocations(items, { "2026-11-15": 480 }, new Date("2026-11-15T12:00:00Z"));
     expect(a).toEqual([{ id: "nid-9122", d: "2026-11-15T08:00:00.000Z", c: 1000, b: 480 }]);
     expect(synthesizeAllocations(items, {}, new Date("2026-11-14T12:00:00Z"))).toEqual([]); // not before its day
+  });
+
+  it("a batch from 7 Dec 2026 is cut to 1500 codes even when the news item says more", () => {
+    const items: OfficialNewsItem[] = [{ nid: 9138, day: "2026-12-06", title: "", servedThrough: 28800, next: { from: 28801, to: 30800, day: "2026-12-07", hour: 10 } }];
+    const a = synthesizeAllocations(items, {}, new Date("2026-12-07T12:00:00Z"));
+    expect(a).toEqual([{ id: "nid-9138", d: "2026-12-07T08:00:00.000Z", c: 1500, b: null }]);
+  });
+
+  it("«حتى مسلسل N … استئناف التسجيل … حتى مسلسل M» (no «بدء من») is the next batch", () => {
+    const r = parseNewsText("تم الانتهاء من التسجيل حتى مسلسل 28800", "تم الانتهاء التسجيل حتى مسلسل 28800 وسيتم استئناف التسجيل يوم الاثنين الموافق 2026/12/07الساعه 10صباحا حتي مسلسل 30800", "2026-12-06");
+    expect(r).toEqual({ servedThrough: 28800, next: { from: 28801, to: 30800, day: "2026-12-07", hour: 10 } });
+  });
+
+  it("without a parsed next range, today's projected batch is 1500 from 7 Dec 2026", () => {
+    const q = officialQueue([{ nid: 9138, day: "2026-12-06", title: "", servedThrough: 28800 }, { nid: 9122, day: "2026-12-05", title: "", servedThrough: 27800, next: { from: 27801, to: 28800, day: "2026-12-06", hour: 10 } }], new Date("2026-12-07T14:40:00Z"));
+    expect(q!.issuedThrough).toBe(30300);
   });
 
   it("hot sectors need enough recent bookings", () => {
